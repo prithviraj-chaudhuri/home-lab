@@ -1,0 +1,40 @@
+- name: Install zsh and git
+  ansible.builtin.apt:
+    name:
+      - zsh
+      - git
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Set ansible-user's default shell to zsh
+  ansible.builtin.user:
+    name: ansible-user
+    shell: /usr/bin/zsh
+
+- name: Install Oh My Zsh
+  ansible.builtin.git:
+    repo: https://github.com/ohmyzsh/ohmyzsh.git
+    dest: /home/ansible-user/.oh-my-zsh
+    version: master
+    update: no
+  become_user: ansible-user
+
+- name: Configure Oh My Zsh, completion, and unlimited practical history
+  ansible.builtin.blockinfile:
+    path: /home/ansible-user/.zshrc
+    create: yes
+    owner: ansible-user
+    group: ansible-user
+    mode: '0644'
+    block: |
+      export ZSH="/home/ansible-user/.oh-my-zsh"
+      ZSH_THEME="robbyrussell"
+      plugins=(git)
+
+      HISTFILE="$HOME/.zsh_history"
+      HISTSIZE=1000000000
+      SAVEHIST=1000000000
+      setopt APPEND_HISTORY
+
+      source "$ZSH/oh-my-zsh.sh"
