@@ -17,7 +17,8 @@ Before running the playbooks, ensure the following prerequisites are met:
      newer Fedora DNF5 installations. The self-hosted runner uses the pinned
      Ansible community package, which includes the `community.general` and
      `ansible.posix` collections. To use the same version on a control node
-     with Python 3.12 or newer:
+     with Python 3.13 or newer (Ansible Core 2.22 supports target Python
+     versions through 3.15):
      ```bash
      python3 -m venv .venv
      . .venv/bin/activate
