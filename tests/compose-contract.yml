@@ -1,0 +1,60 @@
+---
+- name: Validate Podman Compose configuration contracts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    roles_dir: "{{ playbook_dir }}/../playbooks/roles"
+  tasks:
+    - name: Find Compose files
+      ansible.builtin.find:
+        paths: "{{ roles_dir }}"
+        patterns: docker-compose.yml
+        recurse: true
+      register: compose_files
+
+    - name: Require Compose files
+      ansible.builtin.assert:
+        that:
+          - compose_files.matched > 0
+
+    - name: Check services and fully qualified image references
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - compose.services is mapping
+          - compose.services | length > 0
+          - >-
+            compose.services | dict2items
+            | selectattr('value.image', 'defined')
+            | map(attribute='value.image')
+            | reject('match', '^[^/]+[.][^/]+/')
+            | list | length == 0
+      vars:
+        compose: "{{ lookup('file', item.path) | from_yaml }}"
+      loop: "{{ compose_files.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: Check Podman API socket mounts
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - >-
+            compose.services[item].volumes
+            | select('match', '^/run/podman/podman[.]sock:/var/run/docker[.]sock(:ro)?$')
+            | list | length == 1
+      vars:
+        compose: "{{ lookup('file', roles_dir + '/' + item + '/files/docker-compose.yml') | from_yaml }}"
+      loop:
+        - traefik
+        - portainer
+        - homepage
+
+    - name: Check Redis health checks authenticate with the configured password
+      ansible.builtin.assert:
+        that:
+          - langfuse.services.redis.environment.REDISCLI_AUTH == '${REDIS_AUTH:-myredissecret}'
+          - langfuse.services.redis.healthcheck.test == ['CMD', 'redis-cli', 'ping']
+      vars:
+        langfuse: "{{ lookup('file', roles_dir + '/langfuse/files/docker-compose.yml') | from_yaml }}"

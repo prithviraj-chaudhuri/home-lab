@@ -2,12 +2,14 @@ services:
   homepage:
     image: ghcr.io/gethomepage/homepage:latest
     container_name: homepage
+    security_opt:
+      - label=disable
     ports:
       - 9455:3000
     env_file: .env # use .env
     volumes:
-      - /home/ansible-user/homepage/config:/app/config
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /home/ansible-user/homepage/config:/app/config:z
+      - /run/podman/podman.sock:/var/run/docker.sock
     environment:
       PUID: $PUID
       PGID: $PGID

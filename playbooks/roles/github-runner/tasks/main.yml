@@ -1,3 +1,12 @@
+- name: Create github-runner directories
+  ansible.builtin.file:
+    path: "/home/ansible-user/github-runner/{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - home
+    - service-secrets
+
 - name: Copy github-runner files in
   copy: 
     src: "{{ item }}"
@@ -11,6 +20,29 @@
   copy: 
     src: secrets
     dest: /home/ansible-user/github-runner/home
+
+- name: Check controller Podman credentials file
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../secrets/podman/.env"
+  delegate_to: localhost
+  become: false
+  register: runner_podman_credentials
+
+- name: Copy Podman credentials for runner deployments
+  when: runner_podman_credentials.stat.exists
+  block:
+    - name: Create runner Podman secrets directory
+      ansible.builtin.file:
+        path: /home/ansible-user/github-runner/home/secrets/podman
+        state: directory
+        mode: '0700'
+
+    - name: Copy runner Podman credentials
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../secrets/podman/.env"
+        dest: /home/ansible-user/github-runner/home/secrets/podman/.env
+        mode: '0600'
+      no_log: true
 
 - name: Copy service secrets files in
   copy: 

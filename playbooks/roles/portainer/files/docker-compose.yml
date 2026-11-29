@@ -1,13 +1,15 @@
 version: "3"
 services:
   portainer:
-    image: portainer/portainer-ce:2.29.0
+    image: docker.io/portainer/portainer-ce:2.29.0
     container_name: portainer
+    security_opt:
+      - label=disable
     ports:
       - 9000:9000
     volumes:
       - portainer_data:/data
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /run/podman/podman.sock:/var/run/docker.sock
     restart: always
     networks:
       - traefik

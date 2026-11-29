@@ -8,29 +8,81 @@ This repository contains Ansible playbooks and configurations to set up and mana
 
 Before running the playbooks, ensure the following prerequisites are met:
 
-1. **Ansible Installed**:
-   - Install Ansible on your local machine or control node.
-   - For Ubuntu:
+1. **Supported hosts and Ansible**:
+   - Use Fedora or Ubuntu 24.04 or newer on the target, with Podman 4.6 or
+     newer, systemd, Python 3, SSH, and sudo access for `ansible-user`. The service paths
+     currently assume that user's home is `/home/ansible-user`.
+   - Install Ansible and the `community.general` and `ansible.posix`
+     collections on the control node. For example:
+   - Ubuntu:
      ```bash
      sudo apt update
-     sudo apt install ansible -y
+     sudo apt install ansible
+     ```
+   - Fedora:
+     ```bash
+     sudo dnf install ansible
      ```
 
 2. **SSH Access**:
    - Ensure SSH access is configured for the target machine(s).
    - Add the private key to the `secrets/ssh-keys/` directory (e.g., `ansible-user.controller.key`).
 
-3. **Docker Installed**:
-   - Docker must be installed on the target machine(s). The playbooks include a role to install Docker if it's not already installed.
+3. **Podman**:
+   - The `podman` role installs rootful Podman, Netavark, Aardvark DNS, and a
+     pinned `podman-compose` in `/opt/home-lab/podman-compose`. Ubuntu requires
+     the `universe` repository. The role also enables the rootful Podman API
+     socket and restart service.
+   - On Podman 4.9, `unless-stopped` behaves like `always`, including after
+     reboot; newer Podman releases distinguish the two policies.
+   - Full deployment runs this role before the services. For a tagged service
+     deployment, run `make tag-podman` and `make tag-traefik` first.
+   - The Compose files retain their `docker-compose.yml` names, but deployment
+     uses Podman. Traefik, Portainer, and Homepage access the Podman
+     Docker-compatible API through `/run/podman/podman.sock`.
+   - To avoid anonymous image pull limits, set a Docker Hub username and
+     read-capable personal access token in the ignored `secrets/podman/.env` on
+     the Ansible control node:
+     ```dotenv
+     PODMAN_REGISTRY_USERNAME='your-docker-hub-username'
+     PODMAN_REGISTRY_TOKEN='your-personal-access-token'
+     ```
+     Protect the file with `chmod 600 secrets/podman/.env`. `make setup` and
+     `make tag-podman` load it and configure persistent rootful credentials for
+     both `docker.io` and `docker.n8n.io` on the target. For direct
+     `ansible-playbook` invocations, export both variables in the control-node
+     environment. The target's `/root/.docker/config.json` contains
+     base64-encoded credentials, not encrypted secrets; keep it root-only.
+     With no credentials configured, pulls remain anonymous and may be limited.
+     After adding or rotating credentials, run `make tag-podman` before retrying
+     a service-specific deployment such as `make tag-n8n`.
+     If using the self-hosted GitHub runner, redeploy it with `make runner` to
+     copy this file into its control-node secrets before running workflows.
 
 4. **Network Configuration**:
-   - Ensure the `traefik` network is created as an external Docker network:
-     ```bash
-     docker network create traefik
-     ```
+   - The Traefik role creates the external rootful Podman `traefik` network
+     and requires container DNS to be enabled. The firewall role uses UFW on
+     Ubuntu and firewalld's default zone on Fedora. It allows TCP ports 22,
+     80, and 443; existing firewalld zone rules are retained. Configure any
+     other required ports separately.
 
 5. **Environment Variables**:
-   - Add required secrets and environment variables to the `secrets/` directory (e.g., `.env` files for services).
+   - Add required secrets and environment variables to the `secrets/` directory
+     and the individual roles' `files/secrets/` directories. The `lnm` role
+     requires `CLOUDFLARE_ZONE` in the control-node environment.
+
+On SELinux-enabled hosts, service data bind mounts use shared container labels.
+FileBrowser, Traefik, Portainer, and Homepage disable container SELinux labeling
+because they access the user's entire home directory or the Podman API socket;
+these paths must not be relabeled. Access to the rootful API socket grants
+root-equivalent control of the host. cAdvisor can expose cgroup metrics, but
+its Docker-specific container metadata and dashboards may not work with Podman.
+
+The optional Pi-hole role only changes the resolver configuration when
+`systemd-resolved` is running. If another DNS service occupies port 53, resolve
+that conflict separately before deploying Pi-hole. Pi-hole and Keycloak are
+excluded from the default setup; deploy them explicitly with `make tag-pihole`
+or `make tag-keycloak` after Podman and Traefik are configured.
 
 For the Grafana MCP server, create `playbooks/roles/lnm/files/secrets/.env` with a Grafana service-account token and a separate caller token:
 
@@ -83,7 +135,7 @@ Place the required secrets in the `secrets/` directory. For example:
     - Copy the registration token
 
 2. **Configure Runner**:
-    Create `playbooks/files/github-runner/secrets/.env`:
+    Create `playbooks/roles/github-runner/files/secrets/.env`:
       ```
         RUNNER_TOKEN=
         RUNNER_URL=
@@ -120,3 +172,9 @@ The repository includes a GitHub Action workflow that automatically deploys all 
 After running the playbooks, verify that the services are running:
 
 * Homepage: https://homepage.eq-01.pi.hole
+
+To check the Compose configuration contracts without deploying services:
+
+```bash
+ansible-playbook -i localhost, tests/compose-contract.yml
+```

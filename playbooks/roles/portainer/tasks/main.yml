@@ -1,3 +1,9 @@
+- name: Create portainer secrets directory
+  ansible.builtin.file:
+    path: /home/ansible-user/portainer/secrets
+    state: directory
+    mode: '0755'
+
 - name: Copy portainer docker-compose.yml
   copy: 
     src: "{{ item }}"

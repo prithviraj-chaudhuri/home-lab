@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM docker.io/library/ubuntu:24.04
 
 # Set working directory
 WORKDIR /actions-runner
@@ -12,8 +12,13 @@ RUN apt update -y && apt upgrade -y && apt install -y \
     curl jq libicu-dev python3 ansible openssh-client make
 
 # Download and extract the GitHub Actions runner
-RUN curl -L -o actions-runner.tar.gz \
-    https://github.com/actions/runner/releases/download/v2.334.0/actions-runner-linux-x64-2.334.0.tar.gz \
+RUN case "$(uname -m)" in \
+      x86_64) runner_arch=x64 ;; \
+      aarch64) runner_arch=arm64 ;; \
+      *) echo "Unsupported runner architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o actions-runner.tar.gz \
+    "https://github.com/actions/runner/releases/download/v2.334.0/actions-runner-linux-${runner_arch}-2.334.0.tar.gz" \
     && tar xzf actions-runner.tar.gz \
     && rm actions-runner.tar.gz
 

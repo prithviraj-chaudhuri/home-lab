@@ -1,3 +1,9 @@
+- name: Create traefik directory
+  ansible.builtin.file:
+    path: /home/ansible-user/traefik
+    state: directory
+    mode: '0755'
+
 - name: Copy traefik files in
   copy: 
     src: "{{ item }}"
@@ -34,9 +40,29 @@
   loop:
     - traefik_dynamic.yml
 
+- name: Check external traefik network
+  ansible.builtin.command: podman network exists traefik
+  register: traefik_network
+  changed_when: false
+  failed_when: traefik_network.rc not in [0, 1]
+  check_mode: false
+
 - name: Create external traefik network
-  shell: docker network create traefik
-  ignore_errors: yes
+  ansible.builtin.command: podman network create traefik
+  when: traefik_network.rc == 1
+
+- name: Inspect external traefik network
+  ansible.builtin.command: podman network inspect traefik
+  register: traefik_network_info
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Require container DNS on the traefik network
+  ansible.builtin.assert:
+    that:
+      - (traefik_network_info.stdout | from_json | first).dns_enabled | bool
+    fail_msg: "The traefik Podman network must have DNS enabled for service discovery."
+  when: not ansible_check_mode
 
 - name: Restart traefik service
   include_role:
