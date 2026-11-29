@@ -21,9 +21,9 @@
     - role: firewall
       tags:
       - firewall
-    - role: docker
+    - role: podman
       tags:
-      - docker
+      - podman
     - role: traefik
       tags:
       - traefik
