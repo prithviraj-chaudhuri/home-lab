@@ -17,7 +17,7 @@
     path: /home/ansible-user/traefik/traefik_data
     state: directory
 
-- name: Create directories {{ item }}
+- name: Create Traefik data directories
   ansible.builtin.file:
     path: /home/ansible-user/traefik/traefik_data/{{ item }}
     state: directory

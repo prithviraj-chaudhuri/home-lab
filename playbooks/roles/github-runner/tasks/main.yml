@@ -54,6 +54,7 @@
     - keycloak
     - portainer
     - database
+    - lnm
     - scripts
     - homepage
     - gemini-cli

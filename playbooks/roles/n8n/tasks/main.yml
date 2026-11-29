@@ -11,7 +11,7 @@
   loop:
     - docker-compose.yml
   
-- name: Create directories {{ item }}
+- name: Create n8n data directories
   ansible.builtin.file:
     path: /home/ansible-user/n8n/{{ item }}
     state: directory

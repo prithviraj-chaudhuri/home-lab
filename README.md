@@ -96,6 +96,10 @@ GRAFANA_SERVICE_ACCOUNT_TOKEN=<grafana-service-account-token>
 MCP_GRAFANA_SERVER_TOKEN=<client-bearer-token>
 ```
 
+For GitHub Actions, redeploy the self-hosted runner with `make runner` after
+creating or rotating this file so its copy of the `lnm` secrets is updated.
+The runner restart requires a fresh GitHub runner registration token.
+
 ## Repository Structure
 
 - **`playbooks/`**: Contains the main Ansible playbooks and roles.

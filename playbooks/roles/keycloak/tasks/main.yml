@@ -12,7 +12,7 @@
     - docker-compose.yml
     - secrets/.env
   
-- name: Create directories {{ item }}
+- name: Create Keycloak data directories
   ansible.builtin.file:
     path: /home/ansible-user/keycloak/{{ item }}
     state: directory
