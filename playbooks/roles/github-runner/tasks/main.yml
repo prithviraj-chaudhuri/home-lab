@@ -15,6 +15,7 @@
     - docker-compose.yml
     - Dockerfile
     - entrypoint.sh
+    - requirements.txt
 
 - name: Copy github-runner secrets files in
   copy: 

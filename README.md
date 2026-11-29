@@ -12,17 +12,20 @@ Before running the playbooks, ensure the following prerequisites are met:
    - Use Fedora or Ubuntu 24.04 or newer on the target, with Podman 4.6 or
      newer, systemd, Python 3, SSH, and sudo access for `ansible-user`. The service paths
      currently assume that user's home is `/home/ansible-user`.
-   - Install Ansible and the `community.general` and `ansible.posix`
-     collections on the control node. For example:
-   - Ubuntu:
+   - Use a current Ansible release on the control node; older versions,
+     including Ubuntu 24.04's packaged ansible-core 2.16.3, cannot manage
+     newer Fedora DNF5 installations. The self-hosted runner uses the pinned
+     Ansible community package, which includes the `community.general` and
+     `ansible.posix` collections. To use the same version on a control node
+     with Python 3.12 or newer:
      ```bash
-     sudo apt update
-     sudo apt install ansible
+     python3 -m venv .venv
+     . .venv/bin/activate
+     pip install -r playbooks/roles/github-runner/files/requirements.txt
      ```
-   - Fedora:
-     ```bash
-     sudo dnf install ansible
-     ```
+     On Ubuntu, install `python3-venv` first if needed. After changing the
+     runner image, redeploy it from a control node with `make runner` before
+     running the GitHub Actions workflow again.
 
 2. **SSH Access**:
    - Ensure SSH access is configured for the target machine(s).
