@@ -6,7 +6,7 @@
     - Portainer:
         icon: portainer.png
         href: https://portainer.prithvirajchaudhuri.com
-        description: Docker container administration
+        description: Container administration
     - Traefik:
         icon: traefik.png
         href: https://traefik.prithvirajchaudhuri.com/

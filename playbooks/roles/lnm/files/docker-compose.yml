@@ -1,6 +1,6 @@
 services:
   grafana:
-    image: grafana/grafana-oss
+    image: docker.io/grafana/grafana-oss
     user: "0"
     container_name: grafana
     restart: unless-stopped
@@ -9,8 +9,8 @@ services:
     ports:
      - '3000:3000'
     volumes:
-      - /home/ansible-user/lnm/grafana:/var/lib/grafana
-      - /home/ansible-user/lnm/grafana-provisioning:/etc/grafana/provisioning
+      - /home/ansible-user/lnm/grafana:/var/lib/grafana:z
+      - /home/ansible-user/lnm/grafana-provisioning:/etc/grafana/provisioning:z
     networks:
       - traefik
     labels:
@@ -23,7 +23,7 @@ services:
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
   grafana-mcp:
-    image: grafana/mcp-grafana:latest
+    image: docker.io/grafana/mcp-grafana:latest
     container_name: grafana-mcp
     restart: unless-stopped
     env_file:
@@ -62,27 +62,27 @@ services:
       - "traefik.http.services.grafana-mcp-health.loadbalancer.server.port=9090"
 
   prometheus:
-    image: prom/prometheus:latest
+    image: docker.io/prom/prometheus:latest
     container_name: prometheus
     restart: unless-stopped
     depends_on:
       - blackbox-exporter
     volumes:
-      - /home/ansible-user/lnm/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - /home/ansible-user/lnm/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:z
       - prometheus_data:/prometheus
     networks:
       - traefik
 
   blackbox-exporter:
-    image: prom/blackbox-exporter:latest
+    image: docker.io/prom/blackbox-exporter:latest
     container_name: blackbox-exporter
     restart: unless-stopped
     volumes:
-      - /home/ansible-user/lnm/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml
+      - /home/ansible-user/lnm/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:z
     networks:
       - traefik
 
-  # Exposes per-container CPU/memory metrics for the containers managed via Portainer
+  # Exposes host and cgroup metrics; Podman container metadata may be unavailable.
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     container_name: cadvisor
@@ -94,7 +94,7 @@ services:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
-      - /var/lib/docker/:/var/lib/docker:ro
+      - /var/lib/containers/storage:/var/lib/containers/storage:ro
       - /dev/disk/:/dev/disk:ro
     networks:
       - traefik

@@ -12,7 +12,7 @@ services:
     networks:
       - traefik
     volumes:
-      - "/home/ansible-user/keycloak/data:/opt/keycloak/data"
+      - "/home/ansible-user/keycloak/data:/opt/keycloak/data:z"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.keycloak.rule=Host(`keycloak.eq-01.pi.hole`)"

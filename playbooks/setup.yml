@@ -17,14 +17,13 @@
   vars_files:
     - vars/cloudflare.yml
   roles:
-
     # Setup sshd as well
     - role: firewall
       tags:
       - firewall
-    - role: docker
+    - role: podman
       tags:
-      - docker
+      - podman
     - role: traefik
       tags:
       - traefik

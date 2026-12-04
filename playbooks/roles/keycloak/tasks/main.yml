@@ -1,3 +1,9 @@
+- name: Create keycloak directory
+  ansible.builtin.file:
+    path: /home/ansible-user/keycloak
+    state: directory
+    mode: '0755'
+
 - name: Copy keycloak files in
   copy: 
     src: "{{ item }}"
@@ -6,7 +12,7 @@
     - docker-compose.yml
     - secrets/.env
   
-- name: Create directories {{ item }}
+- name: Create Keycloak data directories
   ansible.builtin.file:
     path: /home/ansible-user/keycloak/{{ item }}
     state: directory

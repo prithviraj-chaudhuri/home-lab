@@ -1,7 +1,7 @@
 services:
   pihole:
     container_name: pihole
-    image: pihole/pihole:latest
+    image: docker.io/pihole/pihole:latest
     # For DHCP it is recommended to remove these ports and instead add: network_mode: "host"
     ports:
       - "53:53/tcp"
@@ -14,8 +14,8 @@ services:
       # WEBPASSWORD: 'set a secure password here or it will be random'
     # Volumes store your data between container upgrades
     volumes:
-      - '/home/ansible-user/pihole/etc-pihole:/etc/pihole'
-      - '/home/ansible-user/pihole/etc-dnsmasq.d:/etc/dnsmasq.d'
+      - '/home/ansible-user/pihole/etc-pihole:/etc/pihole:z'
+      - '/home/ansible-user/pihole/etc-dnsmasq.d:/etc/dnsmasq.d:z'
     #   https://github.com/pi-hole/docker-pi-hole#note-on-capabilities
     restart: unless-stopped
     networks:

@@ -1,3 +1,9 @@
+- name: Create gemini-cli directory
+  ansible.builtin.file:
+    path: /home/ansible-user/gemini-cli
+    state: directory
+    mode: '0755'
+
 - name: Copy gemini-cli files in
   copy: 
     src: "{{ item }}"
@@ -8,7 +14,7 @@
     - settings.json
     - secrets/.env
 
-- name: Create directories {{ item }}
+- name: Create Gemini CLI directories
   ansible.builtin.file:
     path: /home/ansible-user/gemini-cli/{{ item }}
     state: directory

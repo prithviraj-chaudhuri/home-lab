@@ -1,3 +1,9 @@
+- name: Create n8n directory
+  ansible.builtin.file:
+    path: /home/ansible-user/n8n
+    state: directory
+    mode: '0755'
+
 - name: Copy n8n files in
   copy: 
     src: "{{ item }}"
@@ -5,7 +11,7 @@
   loop:
     - docker-compose.yml
   
-- name: Create directories {{ item }}
+- name: Create n8n data directories
   ansible.builtin.file:
     path: /home/ansible-user/n8n/{{ item }}
     state: directory

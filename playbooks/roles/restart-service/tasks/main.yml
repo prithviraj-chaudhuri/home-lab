@@ -1,13 +1,84 @@
 ---
 - name: Ensure service_name is defined
-  assert:
+  ansible.builtin.assert:
     that:
-      - service_name != ""
-    fail_msg: "You must provide 'service_name' when including restart-service role."
+      - service_name is defined
+      - service_name is match('^[a-zA-Z0-9_-]+$')
+    fail_msg: "Provide a valid service_name when including restart-service."
 
-- name: Remove {{ service_name }}
-  shell: cd {{ service_name }} && docker compose down && docker compose rm
-  ignore_errors: yes
+- name: Check for existing {{ service_name }} containers
+  ansible.builtin.command:
+    argv:
+      - podman
+      - ps
+      - --all
+      - --filter
+      - "label=io.podman.compose.project={{ service_name }}"
+      - --format
+      - "{% raw %}{{.Names}}{% endraw %}"
+  register: existing_service_containers
+  changed_when: false
+  check_mode: false
 
-- name: Setup {{ service_name }}
-  shell: cd {{ service_name }} && docker compose up -d
+- name: Stop {{ service_name }}
+  ansible.builtin.command:
+    argv:
+      - /opt/home-lab/podman-compose/bin/podman-compose
+      - -p
+      - "{{ service_name }}"
+      - down
+    chdir: "/home/ansible-user/{{ service_name }}"
+  when:
+    - not ansible_check_mode
+    - existing_service_containers.stdout_lines | length > 0
+
+- name: Verify {{ service_name }} containers were removed
+  ansible.builtin.command:
+    argv:
+      - podman
+      - ps
+      - --all
+      - --filter
+      - "label=io.podman.compose.project={{ service_name }}"
+      - --format
+      - "{% raw %}{{.Names}}{% endraw %}"
+  register: remaining_service_containers
+  changed_when: false
+  failed_when: remaining_service_containers.rc != 0 or remaining_service_containers.stdout | length > 0
+  when: not ansible_check_mode
+
+- name: Start {{ service_name }}
+  ansible.builtin.command:
+    argv:
+      - /opt/home-lab/podman-compose/bin/podman-compose
+      - -p
+      - "{{ service_name }}"
+      - up
+      - -d
+      - --build
+    chdir: "/home/ansible-user/{{ service_name }}"
+  async: 1800
+  poll: 5
+  when: not ansible_check_mode
+
+- name: Read {{ service_name }} Compose configuration
+  ansible.builtin.slurp:
+    src: "/home/ansible-user/{{ service_name }}/docker-compose.yml"
+  register: service_compose_file
+  when: not ansible_check_mode
+
+- name: Verify all {{ service_name }} containers are running
+  ansible.builtin.command:
+    argv:
+      - podman
+      - ps
+      - --filter
+      - "label=io.podman.compose.project={{ service_name }}"
+      - --format
+      - "{% raw %}{{.Names}}{% endraw %}"
+  register: running_service_containers
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: running_service_containers.stdout_lines | length == (service_compose_file.content | b64decode | from_yaml).services | length
+  when: not ansible_check_mode
