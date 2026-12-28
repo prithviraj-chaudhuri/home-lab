@@ -58,3 +58,16 @@
           - langfuse.services.redis.healthcheck.test == ['CMD', 'redis-cli', 'ping']
       vars:
         langfuse: "{{ lookup('file', roles_dir + '/langfuse/files/docker-compose.yml') | from_yaml }}"
+
+    - name: Check cAdvisor does not mask Podman's runtime files
+      ansible.builtin.assert:
+        that:
+          - >-
+            lnm.services.cadvisor.volumes
+            | select('match', '^[^:]+:/(var/run|run)(/|:|$)')
+            | list | length == 0
+          - "'/:/rootfs:ro' in lnm.services.cadvisor.volumes"
+          - "'/sys:/sys:ro' in lnm.services.cadvisor.volumes"
+          - "'/var/lib/containers/storage:/var/lib/containers/storage:ro' in lnm.services.cadvisor.volumes"
+      vars:
+        lnm: "{{ lookup('file', roles_dir + '/lnm/files/docker-compose.yml') | from_yaml }}"

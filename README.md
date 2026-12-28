@@ -69,11 +69,38 @@ Before running the playbooks, ensure the following prerequisites are met:
      Ubuntu and firewalld's default zone on Fedora. It allows TCP ports 22,
      80, and 443; existing firewalld zone rules are retained. Configure any
      other required ports separately.
+   - On Fedora, `make setup` disables NetworkManager Wi-Fi power saving for
+     the connection named by `WIFI_CONNECTION` in
+     `secrets/homelab/.env`.
+     The configured profile must already exist. Non-Fedora hosts are unchanged.
+     Both `make setup` and `make tag-wifi-powersave`
+     require this file. `make runner` copies it to the self-hosted GitHub
+     runner, so redeploy the runner after adding or changing the file. The saved
+     change takes effect after the connection is reactivated or the host
+     reboots; the playbook does not reconnect it and interrupt SSH.
 
 5. **Environment Variables**:
    - Add required secrets and environment variables to the `secrets/` directory
      and the individual roles' `files/secrets/` directories. The `lnm` role
      requires `CLOUDFLARE_ZONE` in the control-node environment.
+   - Set `WIFI_CONNECTION` in `secrets/homelab/.env` to the existing
+     NetworkManager profile name. Direct `ansible-playbook` invocations need
+     this variable exported in the control-node environment. The self-hosted
+     runner receives the file through `make runner`.
+   - Set `CLOUDFLARE_ZONE` in `secrets/cloudflare/.env` on the control node.
+     `make setup` and `make tag-*` load this file when present. For GitHub
+     Actions, `make runner` copies it and the optional `secrets/podman/.env`
+     to the runner, as well as the service-specific secrets, including Langfuse.
+     Redeploy the runner after adding or rotating these files. The Cloudflare
+     file may contain API credentials as well as the zone, so protect the runner
+     and limit access to its copied secrets.
+   - To add the homelab IP to the existing WARP include-mode device profile,
+     set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in
+     `secrets/cloudflare/.env` and run `make tag-warp`. The token needs Zero
+     Trust Write permission. The profile ID and address are configured in
+     `playbooks/vars/cloudflare.yml`; existing split-tunnel entries are preserved.
+     The profile must already be in include mode. This does not create the
+     separate private-network route for the tunnel.
 
 On SELinux-enabled hosts, service data bind mounts use shared container labels.
 FileBrowser, Traefik, Portainer, and Homepage disable container SELinux labeling
@@ -81,6 +108,8 @@ because they access the user's entire home directory or the Podman API socket;
 these paths must not be relabeled. Access to the rootful API socket grants
 root-equivalent control of the host. cAdvisor can expose cgroup metrics, but
 its Docker-specific container metadata and dashboards may not work with Podman.
+Its Compose configuration intentionally does not bind-mount `/var/run`: doing
+so can mask Podman's `/run/.containerenv` and prevent the container from starting.
 
 The optional Pi-hole role only changes the resolver configuration when
 `systemd-resolved` is running. If another DNS service occupies port 53, resolve
@@ -186,3 +215,16 @@ To check the Compose configuration contracts without deploying services:
 ```bash
 ansible-playbook -i localhost, tests/compose-contract.yml
 ```
+
+### Remote desktop
+
+Install `sdl-freerdp` on the machine running Make and add the username to the
+repository-root `.env` file:
+
+```dotenv
+RDP_USERNAME='your-username'
+```
+
+The file is sourced as a shell script and is ignored by Git. Run `make rdp` to
+connect to `172.20.15.66:3389` at 2560x1440. FreeRDP reads credentials and
+other required input from stdin.

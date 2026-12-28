@@ -1,4 +1,7 @@
 cloudflare_zone_domain: "{{ lookup('env', 'CLOUDFLARE_ZONE') }}"
+cloudflare_warp_profile_id: "6d51fb6c-d3c9-472b-af2a-adab322cdbbc"
+cloudflare_warp_include_address: "172.20.15.66/32"
+cloudflare_warp_api_url: "https://api.cloudflare.com/client/v4/accounts/{{ lookup('env', 'CLOUDFLARE_ACCOUNT_ID') }}"
 
 # Public application records are also probed by the LNM blackbox exporter.
 cloudflare_public_records:

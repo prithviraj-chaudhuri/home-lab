@@ -92,7 +92,6 @@ services:
       - /dev/kmsg
     volumes:
       - /:/rootfs:ro
-      - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/containers/storage:/var/lib/containers/storage:ro
       - /dev/disk/:/dev/disk:ro

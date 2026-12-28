@@ -1,0 +1,34 @@
+---
+- name: Disable Wi-Fi power saving for the configured Fedora connection
+  when:
+    - ansible_facts.distribution == 'Fedora'
+    - wifi_powersave_connection is defined
+    - wifi_powersave_connection | trim | length > 0
+  block:
+    - name: Check configured Wi-Fi power saving
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - --get-values
+          - 802-11-wireless.powersave
+          - connection
+          - show
+          - id
+          - "{{ wifi_powersave_connection }}"
+      environment:
+        LC_ALL: C
+      register: wifi_powersave_current
+      changed_when: false
+      check_mode: false
+
+    - name: Save disabled Wi-Fi power saving
+      ansible.builtin.command:
+        argv:
+          - nmcli
+          - connection
+          - modify
+          - id
+          - "{{ wifi_powersave_connection }}"
+          - 802-11-wireless.powersave
+          - "2"
+      when: wifi_powersave_current.stdout | trim is not match('^(2|disable)(\\s|$|\\()')
