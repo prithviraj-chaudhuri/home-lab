@@ -69,6 +69,8 @@ Before running the playbooks, ensure the following prerequisites are met:
      Ubuntu and firewalld's default zone on Fedora. It allows TCP ports 22,
      80, and 443; existing firewalld zone rules are retained. Configure any
      other required ports separately.
+   - Homepage's `HOMEPAGE_ALLOWED_HOSTS` in its Compose file must include its
+     Traefik hostname. Add any additional hostnames used to access it there.
    - On Fedora, `make setup` disables NetworkManager Wi-Fi power saving for
      the connection named by `WIFI_CONNECTION` in
      `secrets/homelab/.env`.

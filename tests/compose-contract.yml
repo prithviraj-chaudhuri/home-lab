@@ -51,6 +51,15 @@
         - portainer
         - homepage
 
+    - name: Check Homepage allows its Traefik hostname
+      ansible.builtin.assert:
+        that:
+          - homepage_hostname in homepage.services.homepage.environment.HOMEPAGE_ALLOWED_HOSTS.split(',')
+      vars:
+        homepage: "{{ lookup('file', roles_dir + '/homepage/files/docker-compose.yml') | from_yaml }}"
+        homepage_rule: "{{ homepage.services.homepage.labels | select('match', '^traefik[.]http[.]routers[.]homepage[.]rule=') | first }}"
+        homepage_hostname: "{{ homepage_rule | regex_search('Host\\(`([^`]+)`\\)', '\\1') | first }}"
+
     - name: Check Redis health checks authenticate with the configured password
       ansible.builtin.assert:
         that:

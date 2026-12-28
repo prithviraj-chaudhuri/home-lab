@@ -13,6 +13,7 @@ services:
     environment:
       PUID: $PUID
       PGID: $PGID
+      HOMEPAGE_ALLOWED_HOSTS: homepage.prithvirajchaudhuri.com
     networks:
       - traefik
     labels:
