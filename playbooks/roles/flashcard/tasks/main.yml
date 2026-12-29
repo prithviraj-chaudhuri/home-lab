@@ -1,0 +1,74 @@
+- name: Create flashcard directory
+  ansible.builtin.file:
+    path: /home/ansible-user/flashcard
+    state: directory
+    mode: '0755'
+
+- name: Check the flashcard database names
+  ansible.builtin.assert:
+    that:
+      - flashcard_db_user is match('^[a-z_][a-z0-9_]*$')
+      - flashcard_db_name is match('^[a-z_][a-z0-9_]*$')
+    quiet: true
+    fail_msg: "POSTGRES_USER and POSTGRES_DB may use only lowercase letters, digits and underscores."
+
+# schema.sql only runs on an empty data volume, so existing servers need this.
+# Sent on stdin so the password stays out of the process list and logs.
+- name: Create the flashcard database and its user
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -i
+      - postgres
+      - sh
+      - -c
+      - psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+    stdin: |
+      SELECT 'CREATE ROLE "{{ flashcard_db_user }}"'
+      WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ flashcard_db_user }}')\gexec
+      ALTER ROLE "{{ flashcard_db_user }}" LOGIN PASSWORD '{{ flashcard_db_password | replace("'", "''") }}';
+      SELECT 'CREATE DATABASE "{{ flashcard_db_name }}"'
+      WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '{{ flashcard_db_name }}')\gexec
+      ALTER DATABASE "{{ flashcard_db_name }}" OWNER TO "{{ flashcard_db_user }}";
+      \connect "{{ flashcard_db_name }}"
+      ALTER SCHEMA public OWNER TO "{{ flashcard_db_user }}";
+      ALTER TABLE IF EXISTS cards OWNER TO "{{ flashcard_db_user }}";
+      ALTER TABLE IF EXISTS alembic_version OWNER TO "{{ flashcard_db_user }}";
+  register: flashcard_database
+  changed_when: "'CREATE ' in flashcard_database.stdout"
+  no_log: true
+
+- name: Copy flashcard environment file
+  ansible.builtin.copy:
+    src: secrets/.env
+    dest: /home/ansible-user/flashcard/.env
+    mode: '0600'
+  no_log: true
+
+- name: Copy flashcard compose file
+  ansible.builtin.copy:
+    src: docker-compose.yml
+    dest: /home/ansible-user/flashcard/
+
+- name: Restart flashcard service
+  include_role:
+    name: restart-service
+  vars:
+    service_name: "flashcard"
+
+- name: Wait for flashcard to answer its health check
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - flashcard
+      - python
+      - -c
+      - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"
+  register: flashcard_health
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: flashcard_health.rc == 0
+  when: not ansible_check_mode

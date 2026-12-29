@@ -1,0 +1,4 @@
+flashcard_secrets_file: "{{ role_path }}/files/secrets/.env"
+flashcard_db_user: "{{ lookup('ini', 'POSTGRES_USER', type='properties', file=flashcard_secrets_file) }}"
+flashcard_db_password: "{{ lookup('ini', 'POSTGRES_PASSWORD', type='properties', file=flashcard_secrets_file) }}"
+flashcard_db_name: "{{ lookup('ini', 'POSTGRES_DB', type='properties', file=flashcard_secrets_file) }}"

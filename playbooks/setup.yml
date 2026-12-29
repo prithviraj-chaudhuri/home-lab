@@ -39,6 +39,9 @@
     - role: database
       tags:
       - database
+    - role: flashcard
+      tags:
+      - flashcard
     - role: mongodb
       tags:
       - mongodb

@@ -21,6 +21,10 @@
         description: Grafana
 
 - Services:
+    - Flashcards:
+        icon: mdi-cards
+        href: https://flashcard.prithvirajchaudhuri.com/
+        description: French flash cards
     - Ollama:
         icon: ollama.png
         href: https://ollama.prithvirajchaudhuri.com/

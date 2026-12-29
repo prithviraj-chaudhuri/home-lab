@@ -1,0 +1,23 @@
+services:
+  flashcard:
+    image: ghcr.io/prithviraj-chaudhuri/french-flash-card:${FLASHCARD_VERSION}
+    container_name: flashcard
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # env_file values are passed as is; this expands the references in DATABASE_URL.
+      DATABASE_URL: ${DATABASE_URL}
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.flashcard.rule=Host(`flashcard.prithvirajchaudhuri.com`)"
+      - "traefik.http.routers.flashcard.entrypoints=websecure"
+      - "traefik.http.routers.flashcard.service=flashcard"
+      - "traefik.http.routers.flashcard.tls=true"
+      - "traefik.http.routers.flashcard.tls.certresolver=cloudflare"
+      - "traefik.http.services.flashcard.loadbalancer.server.port=8000"
+
+networks:
+  traefik:
+    external: true

@@ -131,6 +131,33 @@ For GitHub Actions, redeploy the self-hosted runner with `make runner` after
 creating or rotating this file so its copy of the `lnm` secrets is updated.
 The runner restart requires a fresh GitHub runner registration token.
 
+### Flashcards
+
+`make tag-flashcard` deploys
+[french-flash-card](https://github.com/prithviraj-chaudhuri/french-flash-card)
+from `ghcr.io` to `https://flashcard.prithvirajchaudhuri.com`. It needs the
+database and Traefik services running, and creates the database and user named
+in its `.env` if they are missing.
+
+Create `playbooks/roles/flashcard/files/secrets/.env`:
+
+```dotenv
+FLASHCARD_VERSION=<release name, such as v1.0.2>
+POSTGRES_USER=flashcards
+POSTGRES_PASSWORD=<new password>
+POSTGRES_DB=flashcards
+DATABASE_URL=postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+NOTION_API_KEY=
+NOTION_DATABASE_ID=
+```
+
+`POSTGRES_USER` is a dedicated user for this app, not the database admin. Use
+lowercase letters, digits and underscores for it and `POSTGRES_DB`, and avoid
+characters such as `@ : / ? # $` in the password. To upgrade, change
+`FLASHCARD_VERSION`. Leave the Notion values empty to serve the sample cards.
+
+For GitHub Actions, run `make runner` after creating or changing this file.
+
 ## Repository Structure
 
 - **`playbooks/`**: Contains the main Ansible playbooks and roles.

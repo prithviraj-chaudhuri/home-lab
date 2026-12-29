@@ -8,6 +8,7 @@ cloudflare_public_records:
   - adminer
   - chat
   - filebrowser
+  - flashcard
   - grafana
   - grafana-mcp
   - homepage
