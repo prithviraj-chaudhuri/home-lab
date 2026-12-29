@@ -7,7 +7,7 @@ services:
     environment:
       OLLAMA_BASE_URL: "http://ollama:11434"
     volumes:
-      - /home/ansible-user/ollama/open-webui:/app/backend/data
+      - /home/ansible-user/ollama/open-webui:/app/backend/data:z
     restart: unless-stopped
     networks:
       - traefik
@@ -21,13 +21,13 @@ services:
       - "traefik.http.services.chat.loadbalancer.server.port=8080"
 
   ollama:
-    image: ollama/ollama:0.12.6
+    image: docker.io/ollama/ollama:0.12.6
     container_name: ollama
     ports:
       - "9555:11434"
     volumes:
-      - /home/ansible-user/ollama/ollama_volume:/root/.ollama
-      - /home/ansible-user/ollama/entrypoint.sh:/entrypoint.sh
+      - /home/ansible-user/ollama/ollama_volume:/root/.ollama:z
+      - /home/ansible-user/ollama/entrypoint.sh:/entrypoint.sh:z
     networks:
       - traefik
     labels:

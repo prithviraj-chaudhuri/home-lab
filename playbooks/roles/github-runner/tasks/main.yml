@@ -1,3 +1,12 @@
+- name: Create github-runner directories
+  ansible.builtin.file:
+    path: "/home/ansible-user/github-runner/{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - home
+    - service-secrets
+
 - name: Copy github-runner files in
   copy: 
     src: "{{ item }}"
@@ -6,25 +15,20 @@
     - docker-compose.yml
     - Dockerfile
     - entrypoint.sh
+    - requirements.txt
 
 - name: Copy github-runner secrets files in
   copy: 
     src: secrets
     dest: /home/ansible-user/github-runner/home
 
-- name: Copy service secrets files in
-  copy: 
-    src: "../{{ item }}/files/secrets"
-    dest: /home/ansible-user/github-runner/service-secrets/{{ item }}
-  loop:
-    - traefik
-    - keycloak
-    - portainer
-    - database
-    - scripts
-    - homepage
-    - gemini-cli
-    - tunnel
+- name: Provision deployment secrets for runner
+  ansible.builtin.include_tasks: provision-secrets.yml
+  vars:
+    runner_controller_secrets_dir: "{{ playbook_dir }}/../secrets"
+    runner_roles_dir: "{{ playbook_dir }}/roles"
+    runner_home_secrets_dir: /home/ansible-user/github-runner/home/secrets
+    runner_service_secrets_dir: /home/ansible-user/github-runner/service-secrets
 
 - name: Restart github-runner service
   include_role:

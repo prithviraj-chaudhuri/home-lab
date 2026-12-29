@@ -6,10 +6,10 @@ services:
     container_name: github-runner
     restart: unless-stopped
     env_file:
-      - /home/ansible-user/github-runner/home/secrets/.env
+      - ./home/secrets/.env
     volumes:
-      - /home/ansible-user/github-runner/home:/home/github-runner
-      - /home/ansible-user/github-runner/service-secrets:/home/service-secrets
+      - /home/ansible-user/github-runner/home:/home/github-runner:z
+      - /home/ansible-user/github-runner/service-secrets:/home/service-secrets:z
     networks:
       - traefik
 

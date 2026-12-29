@@ -1,37 +1,74 @@
-- name: Install UFW
-  ansible.builtin.apt:
-    name: ufw
-    state: present
-    update_cache: yes
-    cache_valid_time: 3600
+---
+- name: Check supported distribution
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution in ['Ubuntu', 'Fedora']
+    fail_msg: "The firewall role supports Ubuntu and Fedora, not {{ ansible_facts.distribution }}."
 
-- name: Allow everything and enable UFW
-  community.general.ufw:
-    state: enabled
-    policy: allow
+- name: Configure UFW on Ubuntu
+  when: ansible_facts.distribution == 'Ubuntu'
+  block:
+    - name: Install UFW
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
 
-- name: Set logging
-  community.general.ufw:
-    logging: 'on'
+    - name: Allow SSH and web traffic
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - 22
+        - 80
+        - 443
 
-- name: Enable ports
-  community.general.ufw:
-    rule: allow
-    port: "{{ item }}"
-    proto: tcp
-  loop:
-    - 22
-    - 80
-    - 443
+    - name: Enable UFW logging
+      community.general.ufw:
+        logging: 'on'
 
-- name: Enable Applications
-  community.general.ufw:
-    rule: allow
-    name: "{{ item }}"
-  loop:
-    - OpenSSH
+    - name: Enable UFW with a default deny policy
+      community.general.ufw:
+        state: enabled
+        direction: incoming
+        policy: deny
 
-- name: Deny everything and enable UFW
-  community.general.ufw:
-    state: enabled
-    policy: deny
+- name: Configure firewalld on Fedora
+  when: ansible_facts.distribution == 'Fedora'
+  block:
+    - name: Install firewalld and its Python bindings
+      ansible.builtin.dnf:
+        name:
+          - firewalld
+          - python3-firewall
+        state: present
+
+    - name: Configure permanent SSH and web access before enabling firewalld
+      ansible.posix.firewalld:
+        port: "{{ item }}/tcp"
+        permanent: true
+        offline: true
+        state: enabled
+      loop:
+        - 22
+        - 80
+        - 443
+
+    - name: Start and enable firewalld
+      ansible.builtin.service:
+        name: firewalld
+        state: started
+        enabled: true
+
+    - name: Apply SSH and web access to the running firewall
+      ansible.posix.firewalld:
+        port: "{{ item }}/tcp"
+        permanent: true
+        immediate: true
+        state: enabled
+      loop:
+        - 22
+        - 80
+        - 443

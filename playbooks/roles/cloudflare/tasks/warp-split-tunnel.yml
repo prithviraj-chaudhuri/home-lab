@@ -1,0 +1,116 @@
+---
+- name: Require Cloudflare WARP configuration
+  ansible.builtin.assert:
+    that:
+      - lookup('env', 'CLOUDFLARE_API_TOKEN') | length > 0
+      - lookup('env', 'CLOUDFLARE_ACCOUNT_ID') | length > 0
+      - cloudflare_warp_profile_id | length > 0
+      - cloudflare_warp_include_address | length > 0
+    fail_msg: "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID and configure the WARP profile and address."
+
+- name: Query the default Cloudflare device profile
+  ansible.builtin.uri:
+    url: "{{ cloudflare_warp_api_url }}/devices/policy"
+    headers:
+      Authorization: "Bearer {{ lookup('env', 'CLOUDFLARE_API_TOKEN') }}"
+    return_content: true
+  register: cloudflare_warp_default_profile
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Validate the default Cloudflare device profile response
+  ansible.builtin.assert:
+    that:
+      - cloudflare_warp_default_profile.status | default(0) == 200
+      - cloudflare_warp_default_profile.json.success | default(false) | bool
+      - cloudflare_warp_default_profile.json.result.policy_id is defined
+    fail_msg: "Could not read the default Cloudflare device profile: {{ cloudflare_warp_default_profile.json.errors | default(cloudflare_warp_default_profile.msg | default('invalid response')) }}"
+
+- name: Query the selected custom Cloudflare device profile
+  ansible.builtin.uri:
+    url: "{{ cloudflare_warp_api_url }}/devices/policy/{{ cloudflare_warp_profile_id }}"
+    headers:
+      Authorization: "Bearer {{ lookup('env', 'CLOUDFLARE_API_TOKEN') }}"
+    return_content: true
+  register: cloudflare_warp_custom_profile
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: cloudflare_warp_default_profile.json.result.policy_id != cloudflare_warp_profile_id
+
+- name: Validate the selected custom Cloudflare device profile response
+  ansible.builtin.assert:
+    that:
+      - cloudflare_warp_custom_profile.status | default(0) == 200
+      - cloudflare_warp_custom_profile.json.success | default(false) | bool
+      - cloudflare_warp_custom_profile.json.result.policy_id | default('') == cloudflare_warp_profile_id
+    fail_msg: "Could not read the selected Cloudflare device profile: {{ cloudflare_warp_custom_profile.json.errors | default(cloudflare_warp_custom_profile.msg | default('invalid response')) }}"
+  when: cloudflare_warp_default_profile.json.result.policy_id != cloudflare_warp_profile_id
+
+- name: Select the Cloudflare device profile
+  ansible.builtin.set_fact:
+    cloudflare_warp_profile: "{{ cloudflare_warp_default_profile.json.result if cloudflare_warp_default_profile.json.result.policy_id == cloudflare_warp_profile_id else cloudflare_warp_custom_profile.json.result }}"
+    cloudflare_warp_policy_url: "{{ cloudflare_warp_api_url }}/devices/policy{{ '' if cloudflare_warp_default_profile.json.result.policy_id == cloudflare_warp_profile_id else '/' + cloudflare_warp_profile_id }}"
+
+- name: Require an existing include-mode split tunnel
+  ansible.builtin.assert:
+    that:
+      - cloudflare_warp_profile.include is defined
+      - cloudflare_warp_profile.include is sequence
+      - cloudflare_warp_profile.include is not string
+      - cloudflare_warp_profile.include | length > 0
+      - cloudflare_warp_profile.exclude | default([], true) | length == 0
+    fail_msg: "The selected WARP profile must already use a non-empty include list; refusing to change its split-tunnel mode."
+
+- name: Read all WARP split-tunnel includes
+  ansible.builtin.uri:
+    url: "{{ cloudflare_warp_policy_url }}/include"
+    headers:
+      Authorization: "Bearer {{ lookup('env', 'CLOUDFLARE_API_TOKEN') }}"
+    return_content: true
+  register: cloudflare_warp_includes
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Validate the WARP split-tunnel include list
+  ansible.builtin.assert:
+    that:
+      - cloudflare_warp_includes.status | default(0) == 200
+      - cloudflare_warp_includes.json.success | default(false) | bool
+      - cloudflare_warp_includes.json.result is sequence
+      - cloudflare_warp_includes.json.result is not string
+      - cloudflare_warp_includes.json.result_info.total_count | default(cloudflare_warp_includes.json.result | length) | int == cloudflare_warp_includes.json.result | length
+    fail_msg: "Could not read the complete WARP include list: {{ cloudflare_warp_includes.json.errors | default(cloudflare_warp_includes.msg | default('invalid response')) }}"
+
+- name: Add the homelab address to WARP split-tunnel includes
+  ansible.builtin.uri:
+    url: "{{ cloudflare_warp_policy_url }}/include"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ lookup('env', 'CLOUDFLARE_API_TOKEN') }}"
+    body_format: json
+    body: "{{ cloudflare_warp_includes.json.result + [{'address': cloudflare_warp_include_address, 'description': 'EQ01'}] }}"
+    return_content: true
+  register: cloudflare_warp_update
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - cloudflare_warp_include_address not in (cloudflare_warp_includes.json.result | selectattr('address', 'defined') | map(attribute='address') | list)
+
+- name: Validate the WARP split-tunnel update
+  ansible.builtin.assert:
+    that:
+      - cloudflare_warp_update.status | default(0) == 200
+      - cloudflare_warp_update.json.success | default(false) | bool
+      - cloudflare_warp_include_address in (cloudflare_warp_update.json.result | selectattr('address', 'defined') | map(attribute='address') | list)
+    fail_msg: "Could not update the WARP include list: {{ cloudflare_warp_update.json.errors | default(cloudflare_warp_update.msg | default('invalid response')) }}"
+  when:
+    - not ansible_check_mode
+    - cloudflare_warp_update is not skipped

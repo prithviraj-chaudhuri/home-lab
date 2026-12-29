@@ -57,6 +57,12 @@
     mode: "0644"
   notify: reload ssh
 
+- name: Create tunnel directory
+  ansible.builtin.file:
+    path: /home/ansible-user/tunnel
+    state: directory
+    mode: '0755'
+
 - name: Copy tunnel files in
   copy: 
     src: "{{ item }}"
@@ -66,4 +72,7 @@
     - secrets/.env
 
 - name: Restart tunnel
-  shell: cd tunnel && docker compose restart
+  ansible.builtin.include_role:
+    name: restart-service
+  vars:
+    service_name: tunnel

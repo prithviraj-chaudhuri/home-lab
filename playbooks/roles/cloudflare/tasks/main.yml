@@ -1,4 +1,9 @@
 ---
+- name: Manage the WARP split tunnel
+  ansible.builtin.import_tasks: warp-split-tunnel.yml
+  tags:
+    - warp
+
 # cloudflare-dns-data.yml - Data-driven DNS management
 - name: Ensure Cloudflare DNS records are clean and recreated
   vars:

@@ -17,14 +17,16 @@
   vars_files:
     - vars/cloudflare.yml
   roles:
-
+    - role: wifi-powersave
+      tags:
+        - wifi-powersave
     # Setup sshd as well
     - role: firewall
       tags:
       - firewall
-    - role: docker
+    - role: podman
       tags:
-      - docker
+      - podman
     - role: traefik
       tags:
       - traefik

@@ -8,11 +8,20 @@
     - scripts/categorize-gmail/secrets
 
 - name: Download categorize-gmail scripts
-  shell: wget --no-cache https://raw.githubusercontent.com/prithviraj-chaudhuri/automation-and-scripts/refs/heads/main/categorize-gmail/scripts/{{ item }} -O /home/ansible-user/scripts/categorize-gmail/{{ item }}
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/prithviraj-chaudhuri/automation-and-scripts/refs/heads/main/categorize-gmail/scripts/{{ item }}"
+    dest: "/home/ansible-user/scripts/categorize-gmail/{{ item }}"
+    mode: '0644'
   loop:
     - Dockerfile
     - download-batch-emails.py
     - requirements.txt
+
+- name: Qualify the downloaded Python base image
+  ansible.builtin.replace:
+    path: /home/ansible-user/scripts/categorize-gmail/Dockerfile
+    regexp: '^(FROM\s+)python(?=[:\s]|$)'
+    replace: '\1docker.io/library/python'
 
 - name: Copy docker compose files in
   copy: 
@@ -28,4 +37,3 @@
   loop:
     - credentials.json
     - token-gmail.json
-

@@ -1,3 +1,9 @@
+- name: Create ollama directory
+  ansible.builtin.file:
+    path: /home/ansible-user/ollama
+    state: directory
+    mode: '0755'
+
 - name: Copy ollama files in
   copy: 
     src: "{{ item }}"

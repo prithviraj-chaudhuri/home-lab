@@ -9,9 +9,9 @@ services:
     networks:
       - traefik
     volumes:
-      - "/home/ansible-user/n8n/saved_data:/saved_data"
-      - "/home/ansible-user/n8n/n8n_data:/home/node/.n8n"
-      - "/home/ansible-user/n8n/certs:/certs"
+      - "/home/ansible-user/n8n/saved_data:/saved_data:z"
+      - "/home/ansible-user/n8n/n8n_data:/home/node/.n8n:z"
+      - "/home/ansible-user/n8n/certs:/certs:z"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.n8n.rule=Host(`n8n.prithvirajchaudhuri.com`)"

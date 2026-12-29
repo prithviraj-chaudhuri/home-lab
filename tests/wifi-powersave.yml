@@ -1,0 +1,83 @@
+---
+- name: Validate Wi-Fi power-saving configuration
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    wifi_powersave_connection: Landmark_Resident_WiFi
+  tasks:
+    - name: Create temporary NetworkManager fixture
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: wifi-powersave-test-
+      register: wifi_test_dir
+
+    - name: Exercise the Wi-Fi power-saving role
+      environment:
+        PATH: "{{ wifi_test_dir.path }}:{{ lookup('env', 'PATH') }}"
+        NMCLI_TEST_DIR: "{{ wifi_test_dir.path }}"
+      block:
+        - name: Create nmcli fixture
+          ansible.builtin.copy:
+            dest: "{{ wifi_test_dir.path }}/nmcli"
+            mode: "0755"
+            content: |
+              #!/bin/sh
+              set -eu
+              if [ "$1" = "--get-values" ] && [ "$2" = "802-11-wireless.powersave" ] && [ "$3" = "connection" ] && [ "$4" = "show" ] && [ "$5" = "id" ] && [ "$6" = "Landmark_Resident_WiFi" ]; then
+                cat "$NMCLI_TEST_DIR/state"
+              elif [ "$1" = "connection" ] && [ "$2" = "modify" ] && [ "$3" = "id" ] && [ "$4" = "Landmark_Resident_WiFi" ] && [ "$5" = "802-11-wireless.powersave" ] && [ "$6" = "2" ]; then
+                printf '2 (disable)\n' > "$NMCLI_TEST_DIR/state"
+                printf 'modified\n' >> "$NMCLI_TEST_DIR/writes"
+              else
+                echo "Unknown connection or command" >&2
+                exit 1
+              fi
+
+        - name: Initialize fixture
+          ansible.builtin.copy:
+            dest: "{{ wifi_test_dir.path }}/state"
+            content: "3 (enable)\n"
+            mode: "0600"
+
+        - name: Set Fedora facts
+          ansible.builtin.set_fact:
+            ansible_facts:
+              distribution: Fedora
+
+        - name: Apply Wi-Fi setting twice
+          ansible.builtin.include_role:
+            name: "{{ playbook_dir }}/../playbooks/roles/wifi-powersave"
+          loop: [1, 2]
+
+        - name: Read recorded changes
+          ansible.builtin.slurp:
+            src: "{{ wifi_test_dir.path }}/writes"
+          register: wifi_test_writes
+
+        - name: Verify the profile was modified exactly once
+          ansible.builtin.assert:
+            that:
+              - wifi_test_writes.content | b64decode == 'modified' + '\n'
+
+        - name: Verify a missing profile fails explicitly
+          block:
+            - name: Apply setting to a nonexistent profile
+              ansible.builtin.include_role:
+                name: "{{ playbook_dir }}/../playbooks/roles/wifi-powersave"
+              vars:
+                wifi_powersave_connection: nonexistent
+
+            - name: Fail if nonexistent profile was accepted
+              ansible.builtin.fail:
+                msg: The role did not reject a nonexistent profile.
+          rescue:
+            - name: Confirm failure came from nmcli
+              ansible.builtin.assert:
+                that:
+                  - "'Unknown connection or command' in ansible_failed_result.stderr"
+      always:
+        - name: Remove temporary fixture
+          ansible.builtin.file:
+            path: "{{ wifi_test_dir.path }}"
+            state: absent

@@ -1,26 +1,47 @@
+---
+- name: Create pihole directory
+  ansible.builtin.file:
+    path: /home/ansible-user/pihole
+    state: directory
+    mode: '0755'
+
 - name: Copy pihole docker-compose.yml
-  copy: 
-    src: "{{ item }}"
-    dest: /home/ansible-user/pihole/
-  loop:
-    - docker-compose.yml
-    
-- name: Set DNSStubListener to no
-  ansible.builtin.lineinfile:
-    path: /etc/systemd/resolved.conf
-    regexp: '#DNSStubListener='
-    line: DNSStubListener=no
+  ansible.builtin.copy:
+    src: docker-compose.yml
+    dest: /home/ansible-user/pihole/docker-compose.yml
+    mode: '0644'
 
-- name: Setup resolv.conf symlink
-  shell: rm /etc/resolv.conf && ln -s /run/systemd/resolve/resolv.conf /etc/resolv.conf
+- name: Gather service facts
+  ansible.builtin.service_facts:
 
-- name: Restart systemd-resolved
-  ansible.builtin.service:
-    name: systemd-resolved
-    state: restarted
+- name: Disable the systemd-resolved DNS stub when running
+  when:
+    - "'systemd-resolved.service' in ansible_facts.services"
+    - ansible_facts.services['systemd-resolved.service'].state == 'running'
+  block:
+    - name: Set DNSStubListener to no
+      ansible.builtin.lineinfile:
+        path: /etc/systemd/resolved.conf
+        regexp: '^\s*#?\s*DNSStubListener='
+        line: DNSStubListener=no
+      register: pihole_resolved_config
+
+    - name: Use the systemd-resolved upstream resolver file
+      ansible.builtin.file:
+        src: /run/systemd/resolve/resolv.conf
+        dest: /etc/resolv.conf
+        state: link
+        force: true
+      register: pihole_resolv_link
+
+    - name: Restart systemd-resolved after configuration changes
+      ansible.builtin.service:
+        name: systemd-resolved
+        state: restarted
+      when: pihole_resolved_config.changed or pihole_resolv_link.changed
 
 - name: Restart pihole service
-  include_role:
+  ansible.builtin.include_role:
     name: restart-service
   vars:
-    service_name: "pihole"
+    service_name: pihole

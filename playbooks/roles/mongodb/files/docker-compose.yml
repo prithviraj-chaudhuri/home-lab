@@ -1,6 +1,6 @@
 services:
   mongo1:
-    image: mongo:8
+    image: docker.io/library/mongo:8
     container_name: mongo1
     restart: unless-stopped
     ports:
@@ -14,7 +14,7 @@ services:
       - traefik
 
   compass:
-    image: haohanyang/compass-web:latest
+    image: docker.io/haohanyang/compass-web:latest
     container_name: compass
     restart: unless-stopped
     depends_on:
@@ -35,7 +35,7 @@ services:
       - "traefik.http.services.mongo.loadbalancer.server.port=8080"
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: docker.io/qdrant/qdrant:latest
     container_name: qdrant
     restart: unless-stopped
     ports:

@@ -147,6 +147,8 @@ services:
   redis:
     image: docker.io/redis:7
     restart: always
+    environment:
+      REDISCLI_AUTH: ${REDIS_AUTH:-myredissecret}
     # CHANGEME: row below to secure redis password
     command: >
       --requirepass ${REDIS_AUTH:-myredissecret}

@@ -1,0 +1,140 @@
+---
+- name: Check supported distribution
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution in ['Ubuntu', 'Fedora']
+      - ansible_facts.distribution != 'Ubuntu' or ansible_facts.distribution_version is version('24.04', '>=')
+    fail_msg: "Podman deployment requires Fedora or Ubuntu 24.04 or newer."
+
+- name: Refresh Ubuntu package metadata
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: Install Podman and network dependencies
+  ansible.builtin.package:
+    name:
+      - podman
+      - netavark
+      - aardvark-dns
+      - python3
+    state: present
+
+- name: Check Podman version
+  ansible.builtin.command:
+    argv:
+      - podman
+      - version
+      - --format
+      - "{% raw %}{{.Client.Version}}{% endraw %}"
+  register: podman_version
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Require Podman health-check dependency support
+  ansible.builtin.assert:
+    that:
+      - podman_version.stdout is version('4.6.0', '>=')
+    fail_msg: "Podman 4.6 or newer is required for Compose health-check dependencies."
+  when: not ansible_check_mode
+
+- name: Validate registry credentials
+  ansible.builtin.assert:
+    that:
+      - (lookup('ansible.builtin.env', 'PODMAN_REGISTRY_USERNAME') | length > 0) == (lookup('ansible.builtin.env', 'PODMAN_REGISTRY_TOKEN') | length > 0)
+    fail_msg: "Set both PODMAN_REGISTRY_USERNAME and PODMAN_REGISTRY_TOKEN, or leave both unset."
+
+- name: Warn when registry authentication is not configured
+  ansible.builtin.debug:
+    msg: "Registry credentials are not configured; anonymous image pulls may be rate limited."
+  when: lookup('ansible.builtin.env', 'PODMAN_REGISTRY_USERNAME') | length == 0
+
+- name: Configure persistent rootful registry authentication
+  when: lookup('ansible.builtin.env', 'PODMAN_REGISTRY_USERNAME') | length > 0
+  block:
+    - name: Create root registry configuration directory
+      ansible.builtin.file:
+        path: /root/.docker
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Create root registry credentials file if missing
+      ansible.builtin.copy:
+        content: '{"auths":{}}'
+        dest: /root/.docker/config.json
+        force: false
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Restrict registry credentials file permissions
+      ansible.builtin.file:
+        path: /root/.docker/config.json
+        owner: root
+        group: root
+        mode: '0600'
+      when: not ansible_check_mode
+
+    - name: Authenticate to Docker Hub and the n8n registry
+      ansible.builtin.command:
+        argv:
+          - podman
+          - login
+          - --compat-auth-file
+          - /root/.docker/config.json
+          - --username
+          - "{{ lookup('ansible.builtin.env', 'PODMAN_REGISTRY_USERNAME') }}"
+          - --password-stdin
+          - "{{ item }}"
+        stdin: "{{ lookup('ansible.builtin.env', 'PODMAN_REGISTRY_TOKEN') }}"
+        stdin_add_newline: false
+      loop:
+        - docker.io
+        - docker.n8n.io
+      no_log: true
+
+- name: Install Python virtual environment support on Ubuntu
+  ansible.builtin.apt:
+    name: python3-venv
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts.distribution == 'Ubuntu'
+
+- name: Install Python virtual environment support on Fedora
+  ansible.builtin.dnf:
+    name: python3-pip
+    state: present
+  when: ansible_facts.distribution == 'Fedora'
+
+- name: Create Podman Compose installation directory
+  ansible.builtin.file:
+    path: /opt/home-lab
+    state: directory
+    mode: '0755'
+
+- name: Copy Podman Compose requirements
+  ansible.builtin.copy:
+    src: requirements.txt
+    dest: /opt/home-lab/podman-compose-requirements.txt
+    mode: '0644'
+
+- name: Install Podman Compose
+  ansible.builtin.pip:
+    requirements: /opt/home-lab/podman-compose-requirements.txt
+    virtualenv: /opt/home-lab/podman-compose
+    virtualenv_command: python3 -m venv
+
+- name: Start and enable the rootful Podman API socket
+  ansible.builtin.systemd:
+    name: podman.socket
+    state: started
+    enabled: true
+
+- name: Enable restart of containers after boot
+  ansible.builtin.systemd:
+    name: podman-restart.service
+    enabled: true

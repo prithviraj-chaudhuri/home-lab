@@ -1,3 +1,9 @@
+- name: Create mongodb directory
+  ansible.builtin.file:
+    path: /home/ansible-user/mongodb
+    state: directory
+    mode: '0755'
+
 - name: Copy mongodb files in
   copy: 
     src: "{{ item }}"
